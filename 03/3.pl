@@ -5,7 +5,7 @@ use strict;
 use Data::Printer;
 
 my @m = map {chomp; [split '', $_]} read_file 'input';
-my %M;
+my (%M, $s);
 
 for my $i (0..@m-1) {
   for my $j (0..@m-1) {
@@ -13,7 +13,6 @@ for my $i (0..@m-1) {
   }
 }
 
-my $s = 0;
 for my $i (0..@m-1) {
   for my $j (0..@m-1) {
     for (1..@m-1) {
