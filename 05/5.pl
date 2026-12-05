@@ -16,22 +16,22 @@ use constant {
   BAK => 5,
 };
 
-struct Instruction => {
+struct Instr => {
   t   => '$',
   arg => '@',
 };
 
-sub comp {
+sub parse {
   my (@inst) = @_;
   my @res;
   for (@inst) {
     given ($_) {
-      when (/\[(\d+)\]/)        { push @res, Instruction->new(t => LIT, arg => [$1]) }
-      when (/\[\*(\d+)\]/)      { push @res, Instruction->new(t => MUL, arg => [$1]) }
-      when (/\[\/(\d+)\]/)      { push @res, Instruction->new(t => DIV, arg => [$1]) }
-      when (/\[(\d+)->(\d+)\]/) { push @res, Instruction->new(t => SUB, arg => [$1, $2]) }
-      when (/\[oct\]/)          { push @res, Instruction->new(t => OCT) }
-      when (/\[bksp\]/)         { push @res, Instruction->new(t => BAK) }
+      when (/\[(\d+)\]/)        { push @res, Instr->new(t => LIT, arg => [$1]) }
+      when (/\[\*(\d+)\]/)      { push @res, Instr->new(t => MUL, arg => [$1]) }
+      when (/\[\/(\d+)\]/)      { push @res, Instr->new(t => DIV, arg => [$1]) }
+      when (/\[(\d+)->(\d+)\]/) { push @res, Instr->new(t => SUB, arg => [$1, $2]) }
+      when (/\[oct\]/)          { push @res, Instr->new(t => OCT) }
+      when (/\[bksp\]/)         { push @res, Instr->new(t => BAK) }
       default                   { die }
     }
   }
@@ -39,17 +39,16 @@ sub comp {
 }
 
 sub vm {
-  my ($st, @code) = @_;
+  my ($st, $code) = @_;
 
-  for my $instr (@code) {
+  for my $instr (@$code) {
     given ($instr->t) {
       when (LIT) { $st .= $instr->arg->[0] }
       when (MUL) { $st *= $instr->arg->[0] }
-      when (DIV) { $st = floor($st/$instr->arg->[0]) }
-      when (SUB) { ($a, $b) = ($instr->arg->[0], $instr->arg->[1]);
-                   $st =~ s/$a/$b/eeg }
-      when (OCT) { $st = sprintf("%o", $st) }
-      when (BAK) { $st = substr($st, 0, -1) }
+      when (DIV) { $st = floor $st/$instr->arg->[0] }
+      when (SUB) { ($a, $b) = @{$instr->arg}; $st =~ s/$a/$b/eeg }
+      when (OCT) { $st = sprintf "%o", $st }
+      when (BAK) { $st = substr $st, 0, -1 }
       default    { die }
     }
   }
@@ -57,38 +56,39 @@ sub vm {
   0 + $st
 }
 
-my @in = split ' ', read_file 'input';
-my @c = comp @in;
+my @c = parse split ' ', read_file 'input';
 
 sub p1 {
-  my (%M, $it, $sum);
-  $it = tuples_with_repetition \@c, 3;
-  $M{0+(vm 0, @$_)} = 1 while $_ = $it->next;
+  my (%m, $it, $sum);
 
-  $sum += $_ for keys %M;
+  $it = tuples_with_repetition \@c, 3;
+  $m{vm 0, $_} = 1 while $_ = $it->next;
+
+  $sum += $_ for keys %m;
   say $sum;
 }
 
 sub p2 {
-  my (%M, $sum);
   sub recur;
   sub recur {
-    my $v = shift;
+    my ($v, $m) = @_;
     my @a;
     for (@c) {
-      my $x = vm $v, ($_);
+      my $x = vm $v, [$_];
       push @a, $x unless $x > 9999;
     }
     for (@a) {
-      if (not defined %M{$_}) {
-        $M{$_} = 1;
-        recur $_
+      if (not defined $m->{$_}) {
+        $m->{$_} = 1;
+        recur $_, $m;
       }
     }
   }
 
-  recur 0;
-  $sum += $_ for keys %M;
+  my (%m, $sum);
+  recur 0, \%m;
+
+  $sum += $_ for keys %m;
 
   say $sum;
 }
